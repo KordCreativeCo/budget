@@ -5743,7 +5743,7 @@ function sampleState() {
   const opened = addDays(today, -84);
   s.settings.setAsideFrom = opened; // the sample has been setting bills aside all along
   s.accounts = [
-    { id: 'acc_main', name: t('Everyday account'), type: 'checking', opening: 6200, openedOn: opened, paycheck: true, checked: 6200, checkedOn: opened, checkedAt: 0 },
+    { id: 'acc_main', name: t('Everyday account'), type: 'checking', opening: 6200, openedOn: opened, paycheck: true },
     { id: 'acc_save', name: t('Rainy day'), type: 'savings', opening: 18500, openedOn: opened },
     { id: 'acc_cash', name: t('Cash'), type: 'cash', opening: 200, openedOn: opened },
     { id: 'acc_card', name: t('Visa'), type: 'card', opening: 860, openedOn: opened },
@@ -5804,6 +5804,19 @@ function sampleState() {
   s.tx = tx.sort((a, b) => (a.date < b.date ? -1 : 1));
   s.checkins = [addDays(today, -30)];
   s.routines[0].ticks['p' + addDays(today, -7)] = s.routines[0].steps.slice(0, 3).map(x => x.id);
+  // The sample's bank balance was "checked this morning", so Safe to spend works from today's real position
+  // (a balance from months ago would leave out every payday since, as it would for a buyer)
+  const was = state; state = s;
+  try {
+    const main = s.accounts[0], start = new Date(); start.setHours(0, 0, 0, 0);
+    // Pick the balance that gives the same Safe to spend as the sample's pay and bills, so the demo reads
+    // like a real fortnight, then line the account's history up with it
+    main.checked = 0; main.checkedOn = today; main.checkedAt = start.getTime(); REV++;
+    main.checked = round2(periodSummary(periodAt(0)).safe - balancePlan().safe);
+    const before = accountBalance(main, addDays(today, -1)) + sum(payDays(today, today).filter(x => x.account === main.id), x => x.amount);
+    main.opening = round2(main.opening + main.checked - before);
+    REV++;
+  } finally { state = was; }
   return s;
 }
 
